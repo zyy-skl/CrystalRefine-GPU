@@ -1,0 +1,30 @@
+Scattering factor reference data
+-------------------------------
+Source: https://github.com/cctbx/cctbx_project/blob/master/cctbx/eltbx/xray_scattering/it1992.cpp
+International Tables for Crystallography, Volume C (1992), Table 6.1.1.4.
+Four-Gaussian coefficients transformed to CSV without changing numerical values.
+cctbx copyright and license: cctbx-LICENSE.txt.
+
+Anomalous scattering
+--------------------
+anomalous_dispersion.csv has two sections. Characteristic anode values
+correspond to International Tables for Crystallography, Vol. C, Table
+4.2.6.8. The historical generator reads numerical values from the CIF
+output of a separately installed SHELXL. GRID rows use the Cromer-Liberman
+calculation in Gemmi 0.7.5 with the NIST energy grid. See
+scripts/generate_dispersion_table.py in the source archive. The executable
+does not launch a third-party solver for default refinement.
+
+NVIDIA tooling
+--------------
+The Windows GPU release embeds sm_86, sm_89 and sm_120 device images built
+with CUDA NVRTC 12.9. The compiler DLLs are not included. GPU operation
+needs the NVIDIA driver. The CPU backend does not need CUDA.
+
+SHELXL and Olex2
+---------------
+This is an independently implemented experimental refinement engine.
+No official SHELXL source, executable or Olex2 executable is included.
+The Olex2 Python bridge uses the user's existing Olex2 installation.
+
+No affiliation with or endorsement by the authors of those programs is implied.

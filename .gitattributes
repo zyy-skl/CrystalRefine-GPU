@@ -1,0 +1,13 @@
+* text=auto
+*.cs text eol=lf
+*.cu text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.cff text eol=lf
+*.ins -text
+*.hkl -text
+*.csv -text
+*.dat -text
+licenses/* -text
+

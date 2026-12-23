@@ -1,0 +1,15 @@
+spacegroups.dat contains symmetry facts for all space-group numbers 1..230
+from Gemmi 0.7.5: 374 retained settings of groups 1..74, plus 183 conventional
+settings of groups 75..230 (557 settings in total).
+P trigonal and rhombohedrally centered hexagonal axes R:H are included.
+The seven primitive rhombohedral-axis R:R settings are excluded.
+Generators: scripts/generate_spacegroups.py regenerates the retained low-
+symmetry subset; scripts/generate_higher_spacegroups.py appends the higher-
+symmetry settings while preserving all 374 low-symmetry rows in order.
+examples/higher_reference.dat contains independent Gemmi systematic-absence
+facts on -4 <= h,k,l <= 4, excluding 000, for each of the 183 new settings.
+Gemmi source: https://github.com/project-gemmi/gemmi
+Gemmi 0.7.5 release: https://github.com/project-gemmi/gemmi/releases/tag/v0.7.5
+Gemmi license: Mozilla Public License 2.0, included as gemmi-MPL-2.0.txt.
+No Gemmi runtime is needed by XtalRefine.exe or the Olex2 bridge.
+The remaining XtalRefine source is licensed as described in LICENSE.txt.

@@ -1,0 +1,37 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Collections.Generic;
+namespace XtalRefine {
+public sealed class AbsorptionResult {
+ public double Mu=double.NaN;public string Details="";public bool Available {get{return !double.IsNaN(Mu)&&!double.IsInfinity(Mu);}}
+ public double[] AtomicCrossSections,CellCounts;
+}
+public static class Absorption {
+ const double AvogadroBarn=0.602214076,EvAngstrom=12398.419843320026;
+ sealed class Entry {public double Mass;public List<double> Energy=new List<double>(),MuRho=new List<double>();}
+ static Dictionary<string,Entry> table;static readonly object gate=new object();
+ static Dictionary<string,Entry> Table(){lock(gate){if(table!=null)return table;var result=new Dictionary<string,Entry>(StringComparer.OrdinalIgnoreCase);foreach(string row in File.ReadLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"absorption_nist.csv"))){if(row.StartsWith("#")||row.StartsWith("symbol,")||string.IsNullOrWhiteSpace(row))continue;string[] fields=row.Split(',');if(fields.Length!=4)throw new Exception("Invalid absorption_nist.csv row");Entry e;if(!result.TryGetValue(fields[0],out e)){e=new Entry{Mass=double.Parse(fields[1],Model.CI)};result.Add(fields[0],e);}e.Energy.Add(double.Parse(fields[2],Model.CI));e.MuRho.Add(double.Parse(fields[3],Model.CI));}if(result.Count!=92)throw new Exception("absorption_nist.csv must contain all92 NIST elements H..U");table=result;return table;}}
+ static readonly string[] Symbols=("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og").Split(' ');
+ public static string Symbol(string name){if(name=="D")return "H";Match m=Regex.Match(name,@"^[A-Za-z]{1,2}");if(!m.Success)return name;string two=char.ToUpperInvariant(m.Value[0])+m.Value.Substring(1).ToLowerInvariant();if(Symbols.Contains(two))return two;string one=two.Substring(0,1);return Symbols.Contains(one)?one:name;}
+ // Log-log interpolation, never across a jump: choose the post-edge tabulation
+ // at an exactly tabulated edge energy, matching the published NIST convention.
+ public static double MassAttenuationAtEnergy(string symbol,double energyMeV){Entry e;if(!Table().TryGetValue(Symbol(symbol),out e))return double.NaN;if(!(energyMeV>0)||energyMeV<e.Energy[0]||energyMeV>e.Energy[e.Energy.Count-1])return double.NaN;int right=0;while(right<e.Energy.Count&&e.Energy[right]<=energyMeV)right++;if(right==e.Energy.Count)return e.MuRho[right-1];int left=right-1;double fraction=Math.Log(energyMeV/e.Energy[left])/Math.Log(e.Energy[right]/e.Energy[left]);return Math.Exp(Math.Log(e.MuRho[left])+fraction*Math.Log(e.MuRho[right]/e.MuRho[left]));}
+ public static double CrossSection(string symbol,double wavelength){Entry e;if(!Table().TryGetValue(Symbol(symbol),out e)||!(wavelength>0))return double.NaN;double mu=MassAttenuationAtEnergy(symbol,EvAngstrom/wavelength/1e6);return mu*e.Mass/AvogadroBarn;}
+ static string[] Tokens(string text){return Regex.Split(text.Trim(),@"\s+");}
+ public static void UseTabulated(Model m){if(m.NeutronProbe)throw new Exception("NEUT cannot use tabulated X-ray attenuation");m.KeepTabulatedDispSyntax=true;int changed=0;foreach(var record in m.Records){if(record.Atom!=null)continue;string[] t=Tokens(record.Text);if(t.Length==5&&t[0].Equals("DISP",StringComparison.OrdinalIgnoreCase)){record.Text=string.Join(" ",t.Take(4));changed++;}}m.Notices.Add("Explicit tabulated-Mu request: replaced "+changed+" supplied DISP absorption cross-sections with NIST total attenuation; f-prime/f-double-prime unchanged; RES preserves the omitted atomic-mu fields");}
+ public static AbsorptionResult Calculate(Model m){var result=new AbsorptionResult{AtomicCrossSections=new double[m.Elements.Count],CellCounts=new double[m.Elements.Count]};var overrides=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);foreach(var record in m.Records){if(record.Atom!=null)continue;string[] t=Tokens(record.Text);if(t.Length<2||!t[0].Equals("DISP",StringComparison.OrdinalIgnoreCase))continue;overrides.Remove(t[1]);if(t.Length==5){double value=double.Parse(t[4].Replace('D','E').Replace('d','e'),Model.CI);if(double.IsNaN(value)||double.IsInfinity(value)||value<0)throw new Exception("DISP atomic absorption cross-section must be finite and nonnegative (barns/atom)");overrides[t[1]]=value;}}
+  Record unit=m.Records.LastOrDefault(r=>r.Atom==null&&Regex.IsMatch(r.Text,@"^UNIT(?:\s|$)",RegexOptions.IgnoreCase));string countSource;double number;
+  if(unit!=null){string[] tokens=Tokens(unit.Text);if(tokens.Length!=m.Elements.Count+1){result.Details="Mu unavailable: UNIT count does not match SFAC element count";return result;}for(int i=0;i<m.Elements.Count;i++){if(!double.TryParse(tokens[i+1].Replace('D','E').Replace('d','e'),System.Globalization.NumberStyles.Float,Model.CI,out number)||double.IsNaN(number)||double.IsInfinity(number)||number<0){result.Details="Mu unavailable: UNIT needs finite nonnegative unit-cell atom counts";return result;}result.CellCounts[i]=number;}countSource="UNIT unit-cell atom counts";}
+  else {double[] atoms=m.Packed();for(int i=0;i<m.Atoms.Count;i++)result.CellCounts[m.Atoms[i].Element]+=atoms[i*10+3]*m.Symmetry.Count;countSource="refined occupancies times full space-group multiplicity (UNIT absent)";}
+  double sum=0;var sources=new List<string>();for(int i=0;i<m.Elements.Count;i++){string symbol=Symbol(m.Elements[i].Name);double sigma;if(overrides.TryGetValue(m.Elements[i].Name,out sigma))sources.Add(m.Elements[i].Name+": explicit DISP atomic mu="+sigma.ToString("G12",Model.CI)+" barn/atom");else if(m.Elements[i].ExplicitFactor&&!m.KeepTabulatedDispSyntax){sigma=m.Elements[i].ExplicitMu;sources.Add(m.Elements[i].Name+": supplied SFAC mu="+sigma.ToString("G12",Model.CI)+" barn/atom");}else if(result.CellCounts[i]==0){sigma=0;sources.Add(m.Elements[i].Name+": zero unit-cell count; no attenuation contribution");}else {sigma=CrossSection(symbol,m.Cell[0]);if(double.IsNaN(sigma)){result.Details="Mu unavailable: no NIST H..U value for "+symbol+" at wavelength "+m.Cell[0].ToString("G12",Model.CI)+" A; supply explicit DISP atomic mu in barns/atom";return result;}sources.Add(symbol+": NIST total attenuation");}result.AtomicCrossSections[i]=sigma;sum+=result.CellCounts[i]*sigma;}
+  double[] g=m.Metric;double volume=Math.Sqrt(g[0]*g[1]*g[2]+2*g[3]*g[4]*g[5]-g[0]*g[5]*g[5]-g[1]*g[4]*g[4]-g[2]*g[3]*g[3]);result.Mu=.1*sum/volume;
+  if(m.NeutronProbe){
+   result.Details="NEUT linear attenuation from supplied SFAC or DISP cross-sections (barn/atom) and "+countSource+". No X-ray attenuation table used. Check supplied values including zeros.";
+   return result;
+  }
+  result.Details="Linear attenuation mu(mm^-1)=0.1*sum[N(cell)*sigma(barn/atom)]/V(A^3); "+countSource+"; wavelength="+m.Cell[0].ToString("G12",Model.CI)+" A. "+string.Join("; ",sources)+". NIST total mass attenuation tables (Hubbell/Seltzer; cctbx BSD data), edge-preserving log-log interpolation; atomic masses Gemmi0.7.5. Explicit DISP mu, including zero, overrides tabulated data. This coefficient does not apply an absorption correction to observed intensities.";return result;
+ }
+}
+}

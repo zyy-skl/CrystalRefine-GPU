@@ -1,0 +1,38 @@
+Absorption / attenuation coefficients
+-----------------------------------
+absorption_nist.csv contains total mass attenuation coefficients for neutral
+elements H..U, converted from the NIST table distributed in cctbx:
+https://github.com/cctbx/cctbx_project/blob/master/cctbx/eltbx/attenuation_coefficient.cpp
+Source file SHA256:
+f3cf66f93f6b7b91dc61c763895fe97caffdeda3e5c5f801fb50b2f2603b0f6c
+Original table units: energy MeV; total mu/rho cm^2/g. Both sides of each
+absorption-edge duplicate energy are retained. The energy-absorption coefficient
+mu_en/rho is deliberately NOT used as the total attenuation coefficient.
+
+NIST source and definitions:
+J. H. Hubbell and S. M. Seltzer, Tables of X-Ray Mass Attenuation Coefficients
+and Mass Energy-Absorption Coefficients, NIST Standard Reference Database126.
+https://physics.nist.gov/PhysRefData/XrayMassCoef/cover.html
+https://physics.nist.gov/PhysRefData/XrayMassCoef/chap2.html
+
+cctbx source notice:
+Copyright (C) 2013 Diamond Light Source
+Author: James Parkhurst
+This code is distributed under the BSD license, a copy of which is included
+in the root directory of that package. The cctbx license is retained in
+cctbx-LICENSE.txt. Numeric table conversion is scripts/generate_absorption_table.py.
+Atomic masses are Gemmi0.7.5 periodic-table facts; Gemmi MPL2.0 license and
+upstream URL are retained in gemmi-MPL-2.0.txt and space-group-data.txt.
+
+Runtime conversion: sigma(barn/atom)=(mu/rho)(cm^2/g)*A(g/mol)/0.602214076;
+mu(mm^-1)=0.1*sum[UNIT_i*sigma_i]/V(A^3). Photon energy uses
+hc=12398.419843320026 eV Angstrom. Explicit DISP atomic-mu values, including
+zero, override table values. Tabulated-Mu repair is an explicit user action.
+Default interpolation is log-log within a continuous segment. At an exactly
+tabulated edge the post-edge value is selected. No extrapolation beyond the
+published table range or unsupported elements is made.
+
+NIST/cctbx default coefficients are independent of SHELXL's built-in tables;
+they are not fitted to SHELXL. The Zn working-copy default comparison is
+approximately 1.96759 mm^-1 versus SHELXL 1.969 mm^-1, a 0.0715 percent table difference.
+No third-party compiled library is needed by XtalRefine.exe to compute mu.

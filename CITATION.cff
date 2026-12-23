@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Please cite XtalRefine and record the backend and version used in your refinement."
+type: software
+title: XtalRefine
+authors:
+  - name: XtalRefine contributors
+version: "0.14.0-beta.1"
+license: MIT
+abstract: "Full-matrix least-squares refinement of single-crystal structures on Windows x64 with CPU and NVIDIA CUDA backends."
+keywords:
+  - crystallography
+  - crystal structure refinement
+  - CUDA
+
