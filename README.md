@@ -61,7 +61,11 @@ Use `.\XtalRefine.exe --help` for the detailed instruction subset. Keep an untou
 | [Build and test](docs/BUILD.md) | Windows toolchain and regression commands |
 | [Release notes](RELEASE_NOTES.md) | Changes in this beta and migration from CRG |
 
-[Contributing](CONTRIBUTING.md) · [Third-party notices](licenses/THIRD-PARTY.txt) · [License](LICENSE.txt)
+[Contributing](CONTRIBUTING.md)
+
+## License and third-party data
+
+XtalRefine is available under the [MIT License](LICENSE.txt). The scattering factors in `scattering.csv` were converted from the reference data in cctbx's `it1992.cpp`. See the [cctbx license](licenses/cctbx-LICENSE.txt) and [third-party notices](licenses/THIRD-PARTY.txt) for attribution and terms.
 
 XtalRefine is independent of SHELXL and Olex2. Neither application is bundled. If you use this beta in research, record the exact version, backend, model, restraints, reflection selection and final diagnostics.
 
